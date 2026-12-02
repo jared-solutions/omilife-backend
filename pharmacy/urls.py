@@ -14,4 +14,5 @@ router.register(r'receipts', views.PaymentReceiptViewSet)
 
 urlpatterns = [
     path('', include(router.urls)),
+    path('subscribe/', views.subscribe_bulletin, name='subscribe-bulletin'),
 ]

@@ -226,3 +226,12 @@ class StockMovement(models.Model):
 
     def __str__(self):
         return f"{self.movement_type}: {self.medicine_name} ({self.quantity}) -> Bal {self.balance_after}"
+
+
+class BulletinSubscriber(models.Model):
+    email = models.EmailField(unique=True)
+    is_active = models.BooleanField(default=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    def __str__(self):
+        return self.email

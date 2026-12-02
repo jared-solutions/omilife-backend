@@ -2,7 +2,7 @@ from rest_framework import serializers
 from .models import (
     Product, ProductImage, Order, HospitalFacility, 
     ProductBatch, Invoice, InvoiceItem, PaymentReceipt, OrderSalesNote,
-    Supplier, StockMovement
+    Supplier, StockMovement, BulletinSubscriber
 )
 
 class ProductImageSerializer(serializers.ModelSerializer):
@@ -142,3 +142,10 @@ class PaymentReceiptSerializer(serializers.ModelSerializer):
     class Meta:
         model = PaymentReceipt
         fields = '__all__'
+
+
+class BulletinSubscriberSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = BulletinSubscriber
+        fields = ['id', 'email', 'is_active', 'created_at']
+        read_only_fields = ['id', 'is_active', 'created_at']

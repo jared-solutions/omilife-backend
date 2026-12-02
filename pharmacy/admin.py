@@ -1,7 +1,7 @@
 import csv
 from django.contrib import admin
 from django.http import HttpResponse
-from .models import Product, ProductImage, Order, HospitalFacility, ProductBatch, Invoice, InvoiceItem, PaymentReceipt, OrderSalesNote
+from .models import Product, ProductImage, Order, HospitalFacility, ProductBatch, Invoice, InvoiceItem, PaymentReceipt, OrderSalesNote, BulletinSubscriber
 
 # Customize Admin Site Branding
 admin.site.site_header = "Omilife Pharmaceuticals Management Portal"
@@ -88,6 +88,13 @@ class ProductImageAdmin(admin.ModelAdmin):
     list_display = ['product', 'image_url', 'is_main']
     list_filter = ['is_main']
     search_fields = ['product__name']
+
+
+@admin.register(BulletinSubscriber)
+class BulletinSubscriberAdmin(admin.ModelAdmin):
+    list_display = ['email', 'is_active', 'created_at']
+    list_filter = ['is_active', 'created_at']
+    search_fields = ['email']
 
 
 class InvoiceItemInline(admin.TabularInline):

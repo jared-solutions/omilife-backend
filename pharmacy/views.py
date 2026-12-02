@@ -1,5 +1,5 @@
 from rest_framework import viewsets, status
-from rest_framework.decorators import action
+from rest_framework.decorators import action, api_view
 from rest_framework.response import Response
 from django.db.models import Q
 from django.core.mail import send_mail, EmailMultiAlternatives
@@ -9,12 +9,14 @@ import threading
 import logging
 from .models import (
     Product, Order, HospitalFacility, ProductBatch, 
-    Invoice, PaymentReceipt, OrderSalesNote, Supplier, StockMovement
+    Invoice, PaymentReceipt, OrderSalesNote, Supplier, StockMovement,
+    BulletinSubscriber
 )
 from .serializers import (
     ProductSerializer, OrderSerializer, HospitalFacilitySerializer,
     ProductBatchSerializer, InvoiceSerializer, PaymentReceiptSerializer,
-    OrderSalesNoteSerializer, SupplierSerializer, StockMovementSerializer
+    OrderSalesNoteSerializer, SupplierSerializer, StockMovementSerializer,
+    BulletinSubscriberSerializer
 )
 
 logger = logging.getLogger(__name__)
@@ -253,3 +255,63 @@ class SupplierViewSet(viewsets.ModelViewSet):
 class StockMovementViewSet(viewsets.ReadOnlyModelViewSet):
     queryset = StockMovement.objects.all().order_by('-created_at')
     serializer_class = StockMovementSerializer
+
+
+@api_view(['POST'])
+def subscribe_bulletin(request):
+    """Register a stock & price bulletin subscriber and notify sales via email."""
+    raw_email = (request.data.get('email') or '').strip().lower()
+    if not raw_email:
+        return Response({'detail': 'Email address is required.'}, status=status.HTTP_400_BAD_REQUEST)
+
+    existing = BulletinSubscriber.objects.filter(email__iexact=raw_email).first()
+    if existing:
+        if not existing.is_active:
+            existing.is_active = True
+            existing.save(update_fields=['is_active'])
+        return Response(
+            {'detail': 'You are already subscribed to Omilife stock & price bulletins.', 'email': existing.email},
+            status=status.HTTP_200_OK,
+        )
+
+    serializer = BulletinSubscriberSerializer(data={'email': raw_email})
+    serializer.is_valid(raise_exception=True)
+    subscriber = serializer.save()
+
+    from_email = settings.DEFAULT_FROM_EMAIL or settings.ADMIN_EMAIL
+    try:
+        # 1. Automatic welcome/confirmation email to subscriber
+        _send_mail_async(
+            "Subscribed to Omilife Stock & Price Bulletins",
+            (
+                "Thank you for subscribing to Omilife Pharmaceuticals Kenya stock & price bulletins.\n\n"
+                "Our sales desk will keep you updated on product availability and new arrivals.\n"
+                "For urgent wholesale orders or current batch pricing, call 0114976112 / 0723353615 "
+                "or visit https://omilife.co.ke.\n\n"
+                "Best regards,\nOmilife Pharmaceuticals Kenya"
+            ),
+            from_email,
+            [subscriber.email],
+            fail_silently=True,
+        )
+
+        # 2. Automatic notification to sales inbox so no admin dashboard login is needed
+        if settings.ADMIN_EMAIL:
+            _send_mail_async(
+                f"New Stock Bulletin Subscriber: {subscriber.email}",
+                (
+                    f"A new facility/contact subscribed to Stock & Price Bulletins on omilife.co.ke.\n\n"
+                    f"Subscriber Email: {subscriber.email}\n\n"
+                    "You can include this address when sending your next stock & price bulletin."
+                ),
+                from_email,
+                [settings.ADMIN_EMAIL],
+                fail_silently=True,
+            )
+    except Exception:
+        logger.exception("Failed to queue bulletin subscription emails")
+
+    return Response(
+        {'detail': 'Subscribed successfully! Check your inbox for confirmation.', 'email': subscriber.email},
+        status=status.HTTP_201_CREATED,
+    )
